@@ -30,6 +30,14 @@ class ClientRepositoryImpl implements ClientRepository
             ->get();
     }
 
+    public function findByUserIdAndEmail(int $userId, string $email): Collection
+    {
+        return Client::where('user_id', $userId)
+            ->where('email', $email)
+            ->where('is_deleted', CommonConstant::IS_DELETED_NO)
+            ->get();
+    }
+
     public function updateById(int $id, ClientDAO $clientDao): bool
     {
         return Client::where('id', $id)->update($clientDao->toArray());

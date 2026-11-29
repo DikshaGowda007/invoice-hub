@@ -5,6 +5,9 @@ import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { ImportCsvButton } from '@/features/clients/components/ImportCsvButton'
+import { ImportErrorBanner } from '@/features/clients/components/ImportErrorBanner'
+import { ImportResultBanner } from '@/features/clients/components/ImportResultBanner'
 import { useClientList } from '@/features/clients/hooks/useClientList'
 import { exportClientsToCsv } from '@/features/clients/utils/exportClientsToCsv'
 import { avatarColorFor, initialsFor } from '@/utils/avatarColor'
@@ -21,6 +24,11 @@ export default function ClientListPage() {
     cancelDelete,
     confirmDelete,
     isDeleting,
+    importClients,
+    isImporting,
+    importResult,
+    importErrorMessage,
+    resetImport,
   } = useClientList()
   const [search, setSearch] = useState('')
   const [justExported, setJustExported] = useState(false)
@@ -51,11 +59,20 @@ export default function ClientListPage() {
     <div>
       <div className="mb-6 flex items-center justify-between">
         <h1 className="text-lg font-semibold">Clients</h1>
-        <Button render={<Link to={ROUTES.CLIENT_NEW} />}>
-          <Plus data-icon="inline-start" size={14} />
-          Add Client
-        </Button>
+        <div className="flex items-center gap-2">
+          <ImportCsvButton onFileSelected={importClients} isImporting={isImporting} />
+          <Button render={<Link to={ROUTES.CLIENT_NEW} />}>
+            <Plus data-icon="inline-start" size={14} />
+            Add Client
+          </Button>
+        </div>
       </div>
+
+      {importErrorMessage && (
+        <ImportErrorBanner message={importErrorMessage} onDismiss={resetImport} />
+      )}
+
+      {importResult && <ImportResultBanner result={importResult} onDismiss={resetImport} />}
 
       {clients.length > 0 && (
         <div className="mb-4 flex items-center gap-2">

@@ -14,5 +14,7 @@ interface ClientRepository
 
     public function findByIdAndUserId(int $id, int $userId): Collection;
 
+    public function findByUserIdAndEmail(int $userId, string $email): Collection;
+
     public function updateById(int $id, ClientDAO $clientDao): bool;
 }

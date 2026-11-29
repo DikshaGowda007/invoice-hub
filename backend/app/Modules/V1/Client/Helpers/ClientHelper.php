@@ -4,9 +4,13 @@ namespace App\Modules\V1\Client\Helpers;
 
 use App\Http\Requests\V1\Client\Add\DetailsRequest as AddDetailsRequest;
 use App\Http\Requests\V1\Client\Edit\DetailsRequest as EditDetailsRequest;
+use App\Http\Requests\V1\Client\Import\DetailsRequest as ImportDetailsRequest;
 use App\Modules\V1\Client\Bo\Add\DetailsBo as AddDetailsBo;
 use App\Modules\V1\Client\Bo\Edit\DetailsBo as EditDetailsBo;
+use App\Modules\V1\Client\Bo\Import\DetailsBo as ImportDetailsBo;
 use App\Repositories\DAO\V1\ClientDAO;
+use App\Repositories\DAO\V1\ClientImportDAO;
+use Illuminate\Support\Collection;
 
 class ClientHelper
 {
@@ -55,6 +59,15 @@ class ClientHelper
         return $editDetailsBo;
     }
 
+    public function prepareImportClientBo(ImportDetailsRequest $importDetailsRequest): ImportDetailsBo
+    {
+        $importDetailsBo = new ImportDetailsBo;
+
+        $importDetailsBo->setFile($importDetailsRequest->file('file'));
+
+        return $importDetailsBo;
+    }
+
     public function prepareAddClientDao(AddDetailsBo $addDetailsBo, int $userId): ClientDAO
     {
         $clientDao = new ClientDAO;
@@ -80,5 +93,51 @@ class ClientHelper
         $clientDao->setNotes($editDetailsBo->getNotes());
 
         return $clientDao;
+    }
+
+    public function prepareImportClientDao(Collection $client, int $userId): ClientDAO
+    {
+        $clientDao = new ClientDAO;
+
+        $clientDao->setUserId($userId);
+        $clientDao->setName($client->get('name'));
+        $clientDao->setEmail($client->get('email'));
+        $clientDao->setPhone($client->get('phone'));
+        $clientDao->setAddress($client->get('address'));
+        $clientDao->setNotes($client->get('notes'));
+
+        return $clientDao;
+    }
+
+    public function prepareClientImportDao(int $userId, string $status): ClientImportDAO
+    {
+        $clientImportDao = new ClientImportDAO;
+
+        $clientImportDao->setUserId($userId);
+        $clientImportDao->setStatus($status);
+
+        return $clientImportDao;
+    }
+
+    public function prepareClientImportStatusDao(string $status): ClientImportDAO
+    {
+        $clientImportDao = new ClientImportDAO;
+
+        $clientImportDao->setStatus($status);
+
+        return $clientImportDao;
+    }
+
+    public function prepareClientImportResultDao(string $status, int $totalRows, int $successCount, array $errors): ClientImportDAO
+    {
+        $clientImportDao = new ClientImportDAO;
+
+        $clientImportDao->setStatus($status);
+        $clientImportDao->setTotalRows($totalRows);
+        $clientImportDao->setSuccessCount($successCount);
+        $clientImportDao->setErrorCount(count($errors));
+        $clientImportDao->setErrors($errors);
+
+        return $clientImportDao;
     }
 }

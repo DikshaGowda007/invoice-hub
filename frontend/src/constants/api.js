@@ -19,6 +19,8 @@ export const API = {
     ADD: '/clients/add',
     EDIT: '/clients/edit',
     DELETE: '/clients/delete',
+    IMPORT: '/clients/import',
+    IMPORT_STATUS: '/clients/import-status',
   },
   INVOICES: {
     LIST: '/invoices/list',

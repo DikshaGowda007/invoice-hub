@@ -42,6 +42,8 @@ Route::prefix('clients')->middleware(['jwt.verify'])->group(function () {
     Route::post('/add', [ClientController::class, 'add'])->name('ClientController.add');
     Route::post('/edit', [ClientController::class, 'edit'])->name('ClientController.edit');
     Route::post('/delete', [ClientController::class, 'delete'])->name('ClientController.delete');
+    Route::post('/import', [ClientController::class, 'import'])->name('ClientController.import');
+    Route::post('/import-status', [ClientController::class, 'importStatus'])->name('ClientController.importStatus');
 });
 
 Route::prefix('invoices')->middleware(['jwt.verify'])->group(function () {
