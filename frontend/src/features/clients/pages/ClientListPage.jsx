@@ -1,10 +1,11 @@
 import { Check, FileSpreadsheet, Pencil, Plus, Search, Trash2, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Pagination } from '@/components/ui/pagination'
 import { ImportCsvButton } from '@/features/clients/components/ImportCsvButton'
 import { ImportErrorBanner } from '@/features/clients/components/ImportErrorBanner'
 import { ImportResultBanner } from '@/features/clients/components/ImportResultBanner'
@@ -16,6 +17,10 @@ import { clientEditPath, ROUTES } from '@/utils/routePaths'
 export default function ClientListPage() {
   const {
     clients,
+    pagination,
+    setPage,
+    search,
+    setSearch,
     isLoading,
     isError,
     errorMessage,
@@ -29,8 +34,9 @@ export default function ClientListPage() {
     importResult,
     importErrorMessage,
     resetImport,
+    fetchAllForExport,
+    isExporting,
   } = useClientList()
-  const [search, setSearch] = useState('')
   const [justExported, setJustExported] = useState(false)
 
   const [prevDeleteClient, setPrevDeleteClient] = useState(pendingDeleteClient)
@@ -40,17 +46,14 @@ export default function ClientListPage() {
     if (pendingDeleteClient) setDeleteTargetName(pendingDeleteClient.name)
   }
 
-  const filteredClients = useMemo(() => {
-    const query = search.trim().toLowerCase()
-    if (!query) return clients
-    return clients.filter(
-      (client) =>
-        client.name?.toLowerCase().includes(query) || client.email?.toLowerCase().includes(query),
-    )
-  }, [clients, search])
+  const total = pagination?.total ?? clients.length
+  const hasSearch = search.trim().length > 0
+  const showToolbar = total > 0 || hasSearch
+  const showEmptyState = !hasSearch && total === 0
 
-  const handleExportCsv = () => {
-    exportClientsToCsv(filteredClients)
+  const handleExportCsv = async () => {
+    const allClients = await fetchAllForExport()
+    exportClientsToCsv(allClients)
     setJustExported(true)
     setTimeout(() => setJustExported(false), 2000)
   }
@@ -74,7 +77,7 @@ export default function ClientListPage() {
 
       {importResult && <ImportResultBanner result={importResult} onDismiss={resetImport} />}
 
-      {clients.length > 0 && (
+      {showToolbar && (
         <div className="mb-4 flex items-center gap-2">
           <div className="relative w-70">
             <Search
@@ -100,11 +103,11 @@ export default function ClientListPage() {
             <Button
               variant="secondary"
               size="sm"
-              disabled={filteredClients.length === 0}
+              disabled={total === 0 || isExporting}
               onClick={handleExportCsv}
             >
               <FileSpreadsheet data-icon="inline-start" size={13} />
-              Export CSV
+              {isExporting ? 'Exporting…' : 'Export CSV'}
             </Button>
           </div>
         </div>
@@ -134,7 +137,7 @@ export default function ClientListPage() {
         </Card>
       )}
 
-      {!isLoading && !isError && clients.length === 0 && (
+      {!isLoading && !isError && showEmptyState && (
         <Card>
           <CardContent className="flex flex-col items-center gap-1.5 py-14 text-center">
             <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-primary">
@@ -152,76 +155,79 @@ export default function ClientListPage() {
         </Card>
       )}
 
-      {!isLoading && !isError && clients.length > 0 && (
+      {!isLoading && !isError && !showEmptyState && (
         <Card size="sm" className="py-1.5">
           <CardContent className="px-0">
-            {filteredClients.length === 0 ? (
+            {clients.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">
                 No clients match &quot;{search}&quot;.
               </p>
             ) : (
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
-                      Client
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
-                      Phone
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
-                      Address
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredClients.map((client) => (
-                    <tr key={client.id} className="group">
-                      <td className="border-b border-border px-4 py-3 group-last:border-0">
-                        <div className="flex items-center gap-2.5">
-                          <div
-                            className={`flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold ${avatarColorFor(client.id)}`}
-                          >
-                            {initialsFor(client.name) || '?'}
-                          </div>
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">{client.name}</p>
-                            {client.email && (
-                              <p className="truncate text-xs text-muted-foreground">{client.email}</p>
-                            )}
-                          </div>
-                        </div>
-                      </td>
-                      <td className="max-w-32 border-b border-border px-4 py-3 break-words text-muted-foreground group-last:border-0">
-                        {client.phone || '—'}
-                      </td>
-                      <td className="max-w-50 border-b border-border px-4 py-3 break-words text-muted-foreground group-last:border-0">
-                        {client.address || '—'}
-                      </td>
-                      <td className="border-b border-border px-2 py-3 text-right group-last:border-0">
-                        <div className="flex justify-end gap-0.5">
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            render={<Link to={clientEditPath(client.id)} aria-label={`Edit ${client.name}`} />}
-                          >
-                            <Pencil size={14} />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label={`Delete ${client.name}`}
-                            onClick={() => requestDelete(client)}
-                          >
-                            <Trash2 size={14} />
-                          </Button>
-                        </div>
-                      </td>
+              <>
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr>
+                      <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
+                        Client
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
+                        Phone
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
+                        Address
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {clients.map((client) => (
+                      <tr key={client.id} className="group">
+                        <td className="border-b border-border px-4 py-3 group-last:border-0">
+                          <div className="flex items-center gap-2.5">
+                            <div
+                              className={`flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-full text-[11.5px] font-semibold ${avatarColorFor(client.id)}`}
+                            >
+                              {initialsFor(client.name) || '?'}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate font-medium">{client.name}</p>
+                              {client.email && (
+                                <p className="truncate text-xs text-muted-foreground">{client.email}</p>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td className="max-w-32 border-b border-border px-4 py-3 break-words text-muted-foreground group-last:border-0">
+                          {client.phone || '—'}
+                        </td>
+                        <td className="max-w-50 border-b border-border px-4 py-3 break-words text-muted-foreground group-last:border-0">
+                          {client.address || '—'}
+                        </td>
+                        <td className="border-b border-border px-2 py-3 text-right group-last:border-0">
+                          <div className="flex justify-end gap-0.5">
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              render={<Link to={clientEditPath(client.id)} aria-label={`Edit ${client.name}`} />}
+                            >
+                              <Pencil size={14} />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label={`Delete ${client.name}`}
+                              onClick={() => requestDelete(client)}
+                            >
+                              <Trash2 size={14} />
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <Pagination pagination={pagination} onPageChange={setPage} />
+              </>
             )}
           </CardContent>
         </Card>

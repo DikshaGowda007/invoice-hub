@@ -1,15 +1,36 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { clientApi } from '@/api/client.api'
+import { fetchAllClients } from '@/features/clients/utils/fetchAllClients'
 import { importClientsFromCsv } from '@/features/clients/utils/importClientsFromCsv'
+
+const PER_PAGE = 20
 
 export function useClientList() {
   const queryClient = useQueryClient()
   const [pendingDeleteClient, setPendingDeleteClient] = useState(null)
+  const [page, setPage] = useState(1)
+  const [search, setSearch] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
+  const [isExporting, setIsExporting] = useState(false)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const changeSearch = (value) => {
+    setSearch(value)
+    setPage(1)
+  }
+
+  const filters = { text: debouncedSearch || undefined }
 
   const query = useQuery({
-    queryKey: ['clients'],
-    queryFn: () => clientApi.list().then((res) => res.data.data.clients),
+    queryKey: ['clients', { page, per_page: PER_PAGE, ...filters }],
+    queryFn: () =>
+      clientApi.list({ page, per_page: PER_PAGE, ...filters }).then((res) => res.data.data),
+    placeholderData: keepPreviousData,
   })
 
   const deleteMutation = useMutation({
@@ -27,9 +48,27 @@ export function useClientList() {
     },
   })
 
+  // Export must cover the whole current filter set, not just the page in memory.
+  const fetchAllForExport = async () => {
+    setIsExporting(true)
+    try {
+      return await fetchAllClients(filters)
+    } finally {
+      setIsExporting(false)
+    }
+  }
+
+  const pagination = query.data?.pagination ?? null
+
   return {
-    clients: query.data ?? [],
+    clients: query.data?.clients ?? [],
+    pagination,
+    page,
+    setPage,
+    search,
+    setSearch: changeSearch,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     errorMessage: query.error?.message ?? 'Something went wrong. Please try again.',
     pendingDeleteClient,
@@ -44,5 +83,7 @@ export function useClientList() {
       ? (importMutation.error?.message ?? 'Could not import clients.')
       : null,
     resetImport: importMutation.reset,
+    fetchAllForExport,
+    isExporting,
   }
 }

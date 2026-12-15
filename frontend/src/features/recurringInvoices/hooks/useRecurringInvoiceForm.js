@@ -4,8 +4,8 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
-import { clientApi } from '@/api/client.api'
 import { recurringInvoiceApi } from '@/api/recurringInvoice.api'
+import { fetchAllClients } from '@/features/clients/utils/fetchAllClients'
 import { recurringInvoiceDetailPath } from '@/utils/routePaths'
 
 const recurringInvoiceSchema = z.object({
@@ -43,7 +43,7 @@ export function useRecurringInvoiceForm() {
 
   const clientsQuery = useQuery({
     queryKey: ['clients'],
-    queryFn: () => clientApi.list().then((res) => res.data.data.clients),
+    queryFn: () => fetchAllClients(),
   })
 
   const recurringInvoiceQuery = useQuery({

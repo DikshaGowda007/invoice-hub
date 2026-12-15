@@ -9,7 +9,7 @@ function toFileFormData(file) {
 }
 
 export const clientApi = {
-  list: () => axiosClient.post(API.CLIENTS.LIST),
+  list: (params) => axiosClient.post(API.CLIENTS.LIST, params),
   get: (id) => axiosClient.post(API.CLIENTS.GET, { id }),
   add: (payload) => axiosClient.post(API.CLIENTS.ADD, payload),
   edit: (payload) => axiosClient.post(API.CLIENTS.EDIT, payload),

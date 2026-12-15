@@ -4,8 +4,8 @@ import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { useNavigate, useParams } from 'react-router-dom'
 import { z } from 'zod'
-import { clientApi } from '@/api/client.api'
 import { invoiceApi } from '@/api/invoice.api'
+import { fetchAllClients } from '@/features/clients/utils/fetchAllClients'
 import { invoiceDetailPath } from '@/utils/routePaths'
 
 const invoiceSchema = z.object({
@@ -39,7 +39,7 @@ export function useInvoiceForm() {
 
   const clientsQuery = useQuery({
     queryKey: ['clients'],
-    queryFn: () => clientApi.list().then((res) => res.data.data.clients),
+    queryFn: () => fetchAllClients(),
   })
 
   const invoiceQuery = useQuery({

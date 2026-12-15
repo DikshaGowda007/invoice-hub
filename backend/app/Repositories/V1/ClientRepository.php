@@ -12,6 +12,8 @@ interface ClientRepository
 
     public function findByUserId(int $userId): Collection;
 
+    public function findByUserIdWithFilters(int $userId, array $filters): Collection;
+
     public function findByIdAndUserId(int $id, int $userId): Collection;
 
     public function findByUserIdAndEmail(int $userId, string $email): Collection;

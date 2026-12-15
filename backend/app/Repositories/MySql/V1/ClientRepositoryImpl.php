@@ -22,6 +22,27 @@ class ClientRepositoryImpl implements ClientRepository
             ->get();
     }
 
+    public function findByUserIdWithFilters(int $userId, array $filters): Collection
+    {
+        $query = Client::where('user_id', $userId)
+            ->where('is_deleted', CommonConstant::IS_DELETED_NO);
+
+        if (! empty($filters['text'])) {
+            $searchText = $filters['text'];
+            $query->where(function ($q) use ($searchText) {
+                $q->where('name', 'like', "%$searchText%")
+                    ->orWhere('email', 'like', "%$searchText%")
+                    ->orWhere('phone', 'like', "%$searchText%");
+            });
+        }
+
+        $sortBy = $filters['sort_by'] ?? 'created_at';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
+        $query->orderBy($sortBy, $sortOrder);
+
+        return $query->get();
+    }
+
     public function findByIdAndUserId(int $id, int $userId): Collection
     {
         return Client::where('id', $id)

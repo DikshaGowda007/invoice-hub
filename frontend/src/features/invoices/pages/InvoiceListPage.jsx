@@ -1,5 +1,5 @@
 import { Check, Copy, Download, FileSpreadsheet, FileText, Plus, Search, Trash2, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
 import { INVOICE_STATUSES, STATUS_ACCENT_STYLES, StatusBadge } from '@/components/common/StatusBadge'
@@ -7,6 +7,7 @@ import { DateRangePickerField } from '@/components/forms/DateRangePickerField'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Pagination } from '@/components/ui/pagination'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useInvoiceList } from '@/features/invoices/hooks/useInvoiceList'
 import { exportInvoicesToCsv } from '@/features/invoices/utils/exportInvoicesToCsv'
@@ -21,6 +22,17 @@ const STATUS_FILTER_OPTIONS = [
 export default function InvoiceListPage() {
   const {
     invoices,
+    pagination,
+    setPage,
+    search,
+    setSearch,
+    statusFilter,
+    setStatusFilter,
+    dueFrom,
+    dueTo,
+    setDueRange,
+    clearFilters,
+    hasActiveFilters,
     isLoading,
     isError,
     errorMessage,
@@ -34,12 +46,10 @@ export default function InvoiceListPage() {
     downloadInvoice,
     downloadingInvoiceId,
     downloadErrorMessage,
+    fetchAllForExport,
+    isExporting,
   } = useInvoiceList()
   const navigate = useNavigate()
-  const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState('ALL')
-  const [dueFrom, setDueFrom] = useState('')
-  const [dueTo, setDueTo] = useState('')
   const [justExported, setJustExported] = useState(false)
 
   const [prevDeleteInvoice, setPrevDeleteInvoice] = useState(pendingDeleteInvoice)
@@ -49,40 +59,14 @@ export default function InvoiceListPage() {
     if (pendingDeleteInvoice) setDeleteTargetNumber(pendingDeleteInvoice.invoice_number)
   }
 
-  const hasActiveFilters = statusFilter !== 'ALL' || Boolean(dueFrom) || Boolean(dueTo)
+  const total = pagination?.total ?? invoices.length
+  const hasSearch = search.trim().length > 0
+  const showToolbar = total > 0 || hasSearch || hasActiveFilters
+  const showEmptyState = !hasSearch && !hasActiveFilters && total === 0
 
-  const clearFilters = () => {
-    setStatusFilter('ALL')
-    setDueFrom('')
-    setDueTo('')
-  }
-
-  const setDueRange = (from, to) => {
-    setDueFrom(from)
-    setDueTo(to)
-  }
-
-  const filteredInvoices = useMemo(() => {
-    const query = search.trim().toLowerCase()
-
-    return invoices.filter((invoice) => {
-      if (query) {
-        const matchesQuery =
-          invoice.invoice_number?.toLowerCase().includes(query) ||
-          invoice.client_name?.toLowerCase().includes(query)
-        if (!matchesQuery) return false
-      }
-
-      if (statusFilter !== 'ALL' && invoice.status !== statusFilter) return false
-      if (dueFrom && (!invoice.due_date || invoice.due_date < dueFrom)) return false
-      if (dueTo && (!invoice.due_date || invoice.due_date > dueTo)) return false
-
-      return true
-    })
-  }, [invoices, search, statusFilter, dueFrom, dueTo])
-
-  const handleExportCsv = () => {
-    exportInvoicesToCsv(filteredInvoices)
+  const handleExportCsv = async () => {
+    const allInvoices = await fetchAllForExport()
+    exportInvoicesToCsv(allInvoices)
     setJustExported(true)
     setTimeout(() => setJustExported(false), 2000)
   }
@@ -97,7 +81,7 @@ export default function InvoiceListPage() {
         </Button>
       </div>
 
-      {invoices.length > 0 && (
+      {showToolbar && (
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <div className="relative w-64">
             <Search
@@ -146,11 +130,11 @@ export default function InvoiceListPage() {
             <Button
               variant="secondary"
               size="sm"
-              disabled={filteredInvoices.length === 0}
+              disabled={total === 0 || isExporting}
               onClick={handleExportCsv}
             >
               <FileSpreadsheet data-icon="inline-start" size={13} />
-              Export CSV
+              {isExporting ? 'Exporting…' : 'Export CSV'}
             </Button>
           </div>
         </div>
@@ -180,7 +164,7 @@ export default function InvoiceListPage() {
 
       {downloadErrorMessage && <p className="mb-3 text-sm text-destructive">{downloadErrorMessage}</p>}
 
-      {!isLoading && !isError && invoices.length === 0 && (
+      {!isLoading && !isError && showEmptyState && (
         <Card>
           <CardContent className="flex flex-col items-center gap-1.5 py-14 text-center">
             <div className="mb-2 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-primary">
@@ -198,102 +182,105 @@ export default function InvoiceListPage() {
         </Card>
       )}
 
-      {!isLoading && !isError && invoices.length > 0 && (
+      {!isLoading && !isError && !showEmptyState && (
         <Card size="sm" className="py-1.5">
           <CardContent className="px-0">
-            {filteredInvoices.length === 0 ? (
+            {invoices.length === 0 ? (
               <p className="px-4 py-8 text-center text-sm text-muted-foreground">
                 No invoices match your filters.
               </p>
             ) : (
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr>
-                    <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
-                      Invoice
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
-                      Client
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
-                      Status
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
-                      Due
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5 text-right text-xs font-medium text-muted-foreground">
-                      Total
-                    </th>
-                    <th className="border-b border-border px-4 pb-2.5" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredInvoices.map((invoice) => (
-                    <tr
-                      key={invoice.id}
-                      className="group cursor-pointer transition-colors hover:bg-muted/60"
-                      onClick={() => navigate(invoiceDetailPath(invoice.id))}
-                    >
-                      <td
-                        className={`border-b border-b-border border-l-2 px-3.5 py-3 group-last:border-b-0 ${
-                          STATUS_ACCENT_STYLES[invoice.status] ?? 'border-l-transparent'
-                        }`}
-                      >
-                        <span className="font-medium">{invoice.invoice_number}</span>
-                      </td>
-                      <td className="border-b border-border px-4 py-3 text-muted-foreground group-last:border-0">
-                        {invoice.client_name || '—'}
-                      </td>
-                      <td className="border-b border-border px-4 py-3 group-last:border-0">
-                        <StatusBadge status={invoice.status} />
-                      </td>
-                      <td className="border-b border-border px-4 py-3 text-muted-foreground group-last:border-0">
-                        {formatDate(invoice.due_date)}
-                      </td>
-                      <td className="border-b border-border px-4 py-3 text-right font-medium group-last:border-0">
-                        {formatCurrency(invoice.total)}
-                      </td>
-                      <td className="border-b border-border px-2 py-3 text-right group-last:border-0">
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Download ${invoice.invoice_number}`}
-                          disabled={downloadingInvoiceId === invoice.id}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            downloadInvoice(invoice)
-                          }}
-                        >
-                          <Download size={14} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Clone ${invoice.invoice_number}`}
-                          disabled={cloningInvoiceId === invoice.id}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            cloneInvoice(invoice.id)
-                          }}
-                        >
-                          <Copy size={14} />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={`Delete ${invoice.invoice_number}`}
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            requestDelete(invoice)
-                          }}
-                        >
-                          <Trash2 size={14} />
-                        </Button>
-                      </td>
+              <>
+                <table className="w-full border-collapse text-sm">
+                  <thead>
+                    <tr>
+                      <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
+                        Invoice
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
+                        Client
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
+                        Status
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5 text-left text-xs font-medium text-muted-foreground">
+                        Due
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5 text-right text-xs font-medium text-muted-foreground">
+                        Total
+                      </th>
+                      <th className="border-b border-border px-4 pb-2.5" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {invoices.map((invoice) => (
+                      <tr
+                        key={invoice.id}
+                        className="group cursor-pointer transition-colors hover:bg-muted/60"
+                        onClick={() => navigate(invoiceDetailPath(invoice.id))}
+                      >
+                        <td
+                          className={`border-b border-b-border border-l-2 px-3.5 py-3 group-last:border-b-0 ${
+                            STATUS_ACCENT_STYLES[invoice.status] ?? 'border-l-transparent'
+                          }`}
+                        >
+                          <span className="font-medium">{invoice.invoice_number}</span>
+                        </td>
+                        <td className="border-b border-border px-4 py-3 text-muted-foreground group-last:border-0">
+                          {invoice.client_name || '—'}
+                        </td>
+                        <td className="border-b border-border px-4 py-3 group-last:border-0">
+                          <StatusBadge status={invoice.status} />
+                        </td>
+                        <td className="border-b border-border px-4 py-3 text-muted-foreground group-last:border-0">
+                          {formatDate(invoice.due_date)}
+                        </td>
+                        <td className="border-b border-border px-4 py-3 text-right font-medium group-last:border-0">
+                          {formatCurrency(invoice.total)}
+                        </td>
+                        <td className="border-b border-border px-2 py-3 text-right group-last:border-0">
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Download ${invoice.invoice_number}`}
+                            disabled={downloadingInvoiceId === invoice.id}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              downloadInvoice(invoice)
+                            }}
+                          >
+                            <Download size={14} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Clone ${invoice.invoice_number}`}
+                            disabled={cloningInvoiceId === invoice.id}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              cloneInvoice(invoice.id)
+                            }}
+                          >
+                            <Copy size={14} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            aria-label={`Delete ${invoice.invoice_number}`}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              requestDelete(invoice)
+                            }}
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <Pagination pagination={pagination} onPageChange={setPage} />
+              </>
             )}
           </CardContent>
         </Card>

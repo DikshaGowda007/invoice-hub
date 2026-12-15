@@ -29,9 +29,10 @@ class ClientController extends Controller
     {
         try {
             $listDetailsService = app(ListDetailsService::class);
+            $listDetailsBo = $listDetailsService->prepareBo($listDetailsRequest);
 
             return response()->json(
-                $listDetailsService->list(),
+                $listDetailsService->list($listDetailsBo),
                 HttpStatusConstant::OK,
             );
         } catch (Throwable $e) {

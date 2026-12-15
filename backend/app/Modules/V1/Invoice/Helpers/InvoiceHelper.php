@@ -4,9 +4,11 @@ namespace App\Modules\V1\Invoice\Helpers;
 
 use App\Http\Requests\V1\Invoice\Add\DetailsRequest as AddDetailsRequest;
 use App\Http\Requests\V1\Invoice\Edit\DetailsRequest as EditDetailsRequest;
+use App\Http\Requests\V1\Invoice\List\DetailsRequest as ListDetailsRequest;
 use App\Http\Requests\V1\Invoice\UpdateStatus\DetailsRequest as UpdateStatusDetailsRequest;
 use App\Modules\V1\Invoice\Bo\Add\DetailsBo as AddDetailsBo;
 use App\Modules\V1\Invoice\Bo\Edit\DetailsBo as EditDetailsBo;
+use App\Modules\V1\Invoice\Bo\List\DetailsBo as ListDetailsBo;
 use App\Modules\V1\Invoice\Bo\UpdateStatus\DetailsBo as UpdateStatusDetailsBo;
 use App\Repositories\DAO\V1\InvoiceDAO;
 
@@ -71,6 +73,38 @@ class InvoiceHelper
         }
 
         return $updateStatusDetailsBo;
+    }
+
+    public function prepareListBo(ListDetailsRequest $listDetailsRequest): ListDetailsBo
+    {
+        $listDetailsBo = new ListDetailsBo;
+
+        if ($listDetailsRequest->has('text')) {
+            $listDetailsBo->setText($listDetailsRequest->input('text'));
+        }
+        if ($listDetailsRequest->input('status') !== null) {
+            $listDetailsBo->setStatus($listDetailsRequest->input('status'));
+        }
+        if ($listDetailsRequest->input('due_from') !== null) {
+            $listDetailsBo->setDueFrom($listDetailsRequest->input('due_from'));
+        }
+        if ($listDetailsRequest->input('due_to') !== null) {
+            $listDetailsBo->setDueTo($listDetailsRequest->input('due_to'));
+        }
+        if ($listDetailsRequest->input('page') !== null) {
+            $listDetailsBo->setPage((int) $listDetailsRequest->input('page'));
+        }
+        if ($listDetailsRequest->input('per_page') !== null) {
+            $listDetailsBo->setPerPage((int) $listDetailsRequest->input('per_page'));
+        }
+        if ($listDetailsRequest->input('sort_by') !== null) {
+            $listDetailsBo->setSortBy($listDetailsRequest->input('sort_by'));
+        }
+        if ($listDetailsRequest->input('sort_order') !== null) {
+            $listDetailsBo->setSortOrder($listDetailsRequest->input('sort_order'));
+        }
+
+        return $listDetailsBo;
     }
 
     public function prepareAddDao(AddDetailsBo $addDetailsBo, int $userId, string $invoiceNumber): InvoiceDAO

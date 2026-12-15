@@ -25,6 +25,41 @@ class InvoiceRepositoryImpl implements InvoiceRepository
             ->get();
     }
 
+    public function findByUserIdWithFilters(int $userId, array $filters): Collection
+    {
+        $query = Invoice::with('client')
+            ->where('user_id', $userId)
+            ->where('is_deleted', CommonConstant::IS_DELETED_NO);
+
+        if (! empty($filters['text'])) {
+            $searchText = $filters['text'];
+            $query->where(function ($q) use ($searchText) {
+                $q->where('invoice_number', 'like', "%$searchText%")
+                    ->orWhereHas('client', function ($clientQuery) use ($searchText) {
+                        $clientQuery->where('name', 'like', "%$searchText%");
+                    });
+            });
+        }
+
+        if (! empty($filters['status'])) {
+            $query->where('status', $filters['status']);
+        }
+
+        if (! empty($filters['due_from'])) {
+            $query->where('due_date', '>=', $filters['due_from']);
+        }
+
+        if (! empty($filters['due_to'])) {
+            $query->where('due_date', '<=', $filters['due_to']);
+        }
+
+        $sortBy = $filters['sort_by'] ?? 'created_at';
+        $sortOrder = $filters['sort_order'] ?? 'desc';
+        $query->orderBy($sortBy, $sortOrder);
+
+        return $query->get();
+    }
+
     public function findByIdAndUserId(int $id, int $userId): Collection
     {
         return Invoice::with('client')

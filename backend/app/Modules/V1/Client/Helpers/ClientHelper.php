@@ -5,9 +5,11 @@ namespace App\Modules\V1\Client\Helpers;
 use App\Http\Requests\V1\Client\Add\DetailsRequest as AddDetailsRequest;
 use App\Http\Requests\V1\Client\Edit\DetailsRequest as EditDetailsRequest;
 use App\Http\Requests\V1\Client\Import\DetailsRequest as ImportDetailsRequest;
+use App\Http\Requests\V1\Client\List\DetailsRequest as ListDetailsRequest;
 use App\Modules\V1\Client\Bo\Add\DetailsBo as AddDetailsBo;
 use App\Modules\V1\Client\Bo\Edit\DetailsBo as EditDetailsBo;
 use App\Modules\V1\Client\Bo\Import\DetailsBo as ImportDetailsBo;
+use App\Modules\V1\Client\Bo\List\DetailsBo as ListDetailsBo;
 use App\Repositories\DAO\V1\ClientDAO;
 use App\Repositories\DAO\V1\ClientImportDAO;
 use Illuminate\Support\Collection;
@@ -66,6 +68,29 @@ class ClientHelper
         $importDetailsBo->setFile($importDetailsRequest->file('file'));
 
         return $importDetailsBo;
+    }
+
+    public function prepareListClientBo(ListDetailsRequest $listDetailsRequest): ListDetailsBo
+    {
+        $listDetailsBo = new ListDetailsBo;
+
+        if ($listDetailsRequest->has('text')) {
+            $listDetailsBo->setText($listDetailsRequest->input('text'));
+        }
+        if ($listDetailsRequest->input('page') !== null) {
+            $listDetailsBo->setPage((int) $listDetailsRequest->input('page'));
+        }
+        if ($listDetailsRequest->input('per_page') !== null) {
+            $listDetailsBo->setPerPage((int) $listDetailsRequest->input('per_page'));
+        }
+        if ($listDetailsRequest->input('sort_by') !== null) {
+            $listDetailsBo->setSortBy($listDetailsRequest->input('sort_by'));
+        }
+        if ($listDetailsRequest->input('sort_order') !== null) {
+            $listDetailsBo->setSortOrder($listDetailsRequest->input('sort_order'));
+        }
+
+        return $listDetailsBo;
     }
 
     public function prepareAddClientDao(AddDetailsBo $addDetailsBo, int $userId): ClientDAO

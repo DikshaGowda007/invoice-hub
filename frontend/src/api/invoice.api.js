@@ -2,7 +2,7 @@ import axiosClient from './axios'
 import { API } from '@/constants/api'
 
 export const invoiceApi = {
-  list: () => axiosClient.post(API.INVOICES.LIST),
+  list: (params) => axiosClient.post(API.INVOICES.LIST, params),
   get: (id) => axiosClient.post(API.INVOICES.GET, { id }),
   download: (id) => axiosClient.post(API.INVOICES.DOWNLOAD, { id }),
   downloadStatus: (requestId) => axiosClient.post(API.INVOICES.DOWNLOAD_STATUS, { request_id: requestId }),
